@@ -1,0 +1,16 @@
+[
+  {
+    "firstName": "Admin",
+    "lastName": "User",
+    "email": "admin@example.com",
+    "password": "admin123",
+    "isAdmin": true
+  },
+  {
+    "firstName": "Test",
+    "lastName": "User",
+    "email": "user@example.com",
+    "password": "user123",
+    "isAdmin": false
+  }
+] 

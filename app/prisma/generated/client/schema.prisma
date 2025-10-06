@@ -1,0 +1,243 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                      String              @id @default(cuid())
+  name                    String
+  email                   String              @unique
+  password                String
+  role                    String              @default("CLIENT")
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+  isAffiliate             Boolean             @default(false)
+  pendingCommission       Float               @default(0)
+  confirmedCommission     Float               @default(0)
+  paidCommission          Float               @default(0)
+  confirmateurPermissions Json? // Store confirmateur permissions as JSON
+  cart                    Cart?
+  orders                  Order[]
+  payments                Payment[]
+  affiliateLinks          AffiliateLink[]
+  paymentMethods          PaymentMethod[]
+  withdrawalRequests      WithdrawalRequest[]
+  confirmedOrders         Order[]             @relation("OrderConfirmer")
+}
+
+model Category {
+  id            String        @id @default(cuid())
+  name          String        @unique
+  description   String?
+  image         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  products      Product[]
+  subcategories Subcategory[]
+}
+
+model Subcategory {
+  id         String    @id @default(cuid())
+  name       String
+  categoryId String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  products   Product[]
+  category   Category  @relation(fields: [categoryId], references: [id])
+
+  @@unique([name, categoryId])
+}
+
+model Product {
+  id                  String          @id @default(cuid())
+  name                String
+  description         String
+  price               Float
+  image               String
+  categoryId          String
+  subcategoryId       String?
+  brand               String
+  inStock             Boolean         @default(true)
+  isNew               Boolean         @default(false)
+  discount            Int             @default(0)
+  rating              Float           @default(0)
+  reviews             Int             @default(0)
+  affiliateCommission Float           @default(0)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  cartItems           CartItem[]
+  orderItems          OrderItem[]
+  category            Category        @relation(fields: [categoryId], references: [id])
+  subcategory         Subcategory?    @relation(fields: [subcategoryId], references: [id])
+  productImages       ProductImage[]
+  affiliateLinks      AffiliateLink[]
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  url       String
+  productId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  user      User       @relation(fields: [userId], references: [id])
+  items     CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cart      Cart     @relation(fields: [cartId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model Order {
+  id                      String        @id @default(cuid())
+  userId                  String?
+  status                  String        @default("PENDING")
+  totalAmount             Float
+  shippingAddress         String
+  wilaya                  String?
+  shippingCost            Float         @default(0)
+  shippingZoneId          String?
+  guestName               String?
+  guestEmail              String?
+  guestPhone              String?
+  zrexpressTracking       String? // Store ZRexpress tracking information
+  statusUpdateDescription String? // Description when status is updated
+  confirmedById           String? // ID of the confirmateur who updated the status
+  confirmedBy             User?         @relation("OrderConfirmer", fields: [confirmedById], references: [id])
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  user                    User?         @relation(fields: [userId], references: [id])
+  shippingZone            ShippingZone? @relation(fields: [shippingZoneId], references: [id])
+  items                   OrderItem[]
+}
+
+model OrderItem {
+  id                   String        @id @default(cuid())
+  orderId              String
+  productId            String
+  quantity             Int
+  price                Float
+  commission           Float         @default(0)
+  commissionPercentage Float         @default(0)
+  commissionStatus     String        @default("PENDING")
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  order                Order         @relation(fields: [orderId], references: [id])
+  product              Product       @relation(fields: [productId], references: [id])
+  paymentItems         PaymentItem[]
+}
+
+model Carousel {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  image       String
+  link        String?
+  isActive    Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  userId    String
+  amount    Float
+  status    String        @default("PENDING")
+  method    String
+  reference String?
+  notes     String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  user      User          @relation(fields: [userId], references: [id])
+  items     PaymentItem[]
+}
+
+model PaymentItem {
+  id          String    @id @default(cuid())
+  paymentId   String
+  orderItemId String
+  amount      Float
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
+  payment     Payment   @relation(fields: [paymentId], references: [id])
+}
+
+model AffiliateLink {
+  id          String   @id @default(cuid())
+  userId      String
+  code        String   @unique
+  productId   String?
+  clicks      Int      @default(0)
+  conversions Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id])
+  product     Product? @relation(fields: [productId], references: [id])
+}
+
+model PaymentMethod {
+  id                 String              @id @default(cuid())
+  userId             String
+  type               String // BANK_ACCOUNT, PAYPAL, etc.
+  name               String // Nickname for this payment method
+  details            String // JSON string containing payment details
+  isDefault          Boolean             @default(false)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  user               User                @relation(fields: [userId], references: [id])
+  withdrawalRequests WithdrawalRequest[]
+}
+
+model WithdrawalRequest {
+  id              String         @id @default(cuid())
+  userId          String
+  amount          Float
+  status          String         @default("PENDING") // PENDING, APPROVED, REJECTED, PAID
+  paymentMethodId String?
+  notes           String?
+  adminNotes      String?
+  paymentProof    String? // URL to payment proof image
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  user            User           @relation(fields: [userId], references: [id])
+  paymentMethod   PaymentMethod? @relation(fields: [paymentMethodId], references: [id])
+}
+
+model ShippingZone {
+  id        String   @id @default(cuid())
+  name      String   @unique // Wilaya name
+  price     Float    @default(500)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+}
+
+model Settings {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,326 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Store {
+  id             String         @id @default(cuid())
+  subdomain      String         @unique
+  name           String
+  description    String?
+  logo           String?
+  primaryColor   String         @default("#7c3aed")
+  secondaryColor String         @default("#a855f7")
+  accentColor    String         @default("#ec4899")
+  adminEmail     String
+  adminPassword  String
+  isAffiliateEnabled Boolean    @default(true)
+  defaultCommissionRate Int     @default(10)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  users          User[]
+  categories     Category[]
+  products       Product[]
+  orders         Order[]
+  shippingZones  ShippingZone[]
+  componentVersions ComponentVersion[]
+  offers         Offer[]
+  baridiMobSettings BaridiMobSettings?
+}
+
+model User {
+  id                      String   @id @default(cuid())
+  name                    String
+  email                   String
+  password                String
+  role                    String   @default("CLIENT")
+  storeId                 String?
+  isAffiliate             Boolean  @default(false)
+  pendingCommission       Float    @default(0)
+  confirmedCommission     Float    @default(0)
+  paidCommission          Float    @default(0)
+  confirmateurPermissions Json?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  store                   Store?   @relation(fields: [storeId], references: [id])
+  cart                    Cart?
+  orders                  Order[]
+  confirmedOrders         Order[]  @relation("OrderConfirmer")
+  reviews                 Review[]
+  receipts                Receipt[]
+  createdComponentVersions ComponentVersion[] @relation("ComponentVersionCreatedBy")
+  approvedComponentVersions ComponentVersion[] @relation("ComponentVersionApprovedBy")
+
+  @@unique([email, storeId])
+}
+
+model Category {
+  id            String        @id @default(cuid())
+  name          String
+  description   String?
+  image         String?
+  storeId       String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  store         Store         @relation(fields: [storeId], references: [id])
+  products      Product[]
+  subcategories Subcategory[]
+
+  @@unique([name, storeId])
+}
+
+model Subcategory {
+  id         String    @id @default(cuid())
+  name       String
+  categoryId String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  products   Product[]
+  category   Category  @relation(fields: [categoryId], references: [id])
+
+  @@unique([name, categoryId])
+}
+
+model Product {
+  id             String         @id @default(cuid())
+  name           String
+  description    String
+  price          Float
+  image          String
+  categoryId     String
+  subcategoryId  String?
+  brand          String
+  storeId        String
+  inStock        Boolean        @default(true)
+  isNew          Boolean        @default(false)
+  isFeatured     Boolean        @default(false)
+  discount       Int            @default(0)
+  affiliateCommission Int       @default(0)
+  rating         Float          @default(0)
+  reviews        Int            @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  store          Store          @relation(fields: [storeId], references: [id])
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  category       Category       @relation(fields: [categoryId], references: [id])
+  subcategory    Subcategory?   @relation(fields: [subcategoryId], references: [id])
+  productImages  ProductImage[]
+  productReviews Review[]
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  url       String
+  productId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  productId  String
+  userId     String?
+  guestName  String?
+  guestEmail String?
+  rating     Int
+  comment    String
+  isVerified Boolean  @default(false)
+  isApproved Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User?    @relation(fields: [userId], references: [id])
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  user      User       @relation(fields: [userId], references: [id])
+  items     CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cart      Cart     @relation(fields: [cartId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model Order {
+  id                      String        @id @default(cuid())
+  userId                  String?
+  storeId                 String
+  status                  String        @default("PENDING")
+  totalAmount             Float
+  shippingAddress         String
+  wilaya                  String?
+  shippingCost            Float         @default(0)
+  shippingZoneId          String?
+  guestName               String?
+  guestEmail              String?
+  guestPhone              String?
+  statusUpdateDescription String?
+  confirmedById           String?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  shippingType            String?
+  store                   Store         @relation(fields: [storeId], references: [id])
+  shippingZone            ShippingZone? @relation(fields: [shippingZoneId], references: [id])
+  user                    User?         @relation(fields: [userId], references: [id])
+  confirmedBy             User?         @relation("OrderConfirmer", fields: [confirmedById], references: [id])
+  items                   OrderItem[]
+}
+
+model OrderItem {
+  id                   String   @id @default(cuid())
+  orderId              String
+  productId            String
+  quantity             Int
+  price                Float
+  commission           Float    @default(0)
+  commissionPercentage Float    @default(0)
+  commissionStatus     String   @default("PENDING")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  product              Product  @relation(fields: [productId], references: [id])
+  order                Order    @relation(fields: [orderId], references: [id])
+}
+
+model ShippingZone {
+  id             String   @id @default(cuid())
+  name           String
+  storeId        String
+  bureauPrice    Float    @default(400)
+  domicilePrice  Float    @default(500)
+  bureauActive   Boolean  @default(true)
+  domicileActive Boolean  @default(true)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  store          Store    @relation(fields: [storeId], references: [id])
+  orders         Order[]
+
+  @@unique([name, storeId])
+}
+
+/// AI Designer generated component versions
+model ComponentVersion {
+  id            String   @id @default(cuid())
+  componentName String
+  originalCode  String
+  aiCode        String
+  prompt        String
+  status        String   @default("pending")
+  createdById   String?
+  approvedById  String?
+  createdAt     DateTime @default(now())
+  approvedAt    DateTime?
+  storeId       String?
+
+  store      Store? @relation(fields: [storeId], references: [id])
+  createdBy  User?  @relation("ComponentVersionCreatedBy", fields: [createdById], references: [id])
+  approvedBy User?  @relation("ComponentVersionApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([componentName, storeId, status])
+  @@index([storeId, createdAt])
+}
+
+/// Offers management for stores
+model Offer {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  image       String?
+  discount    Int      // Percentage discount
+  validFrom   DateTime
+  validUntil  DateTime
+  isActive    Boolean  @default(true)
+  storeId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, isActive])
+  @@index([validFrom, validUntil])
+}
+
+/// Platform-wide offers (not tied to a store)
+model AppOffer {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  image       String?
+  discount    Int
+  validFrom   DateTime
+  validUntil  DateTime
+  isActive    Boolean  @default(true)
+  price       Float    @default(0)
+  bulletPoints String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  receipts Receipt[]
+
+  @@index([isActive])
+  @@index([validFrom, validUntil])
+}
+
+/// Receipt management for payment verification
+model Receipt {
+  id          String   @id @default(cuid())
+  userId      String
+  storeName   String   // Store name from receipt
+  amount      Float
+  image       String   // Receipt image URL
+  status      String   @default("PENDING") // PENDING, VERIFIED, REJECTED
+  adminNotes  String?  // Notes from admin
+  appOfferId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appOffer AppOffer? @relation(fields: [appOfferId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+/// Baridi Mob payment settings for each store
+model BaridiMobSettings {
+  id               String   @id @default(cuid())
+  storeId          String   @unique
+  accountNumber    String   // Baridi Mob account number
+  accountName      String   // Account holder name
+  isActive         Boolean  @default(true)
+  instructions     String?  // Payment instructions for clients
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([isActive])
+}
+
+/// Platform-level Baridi Mob settings (single row expected)
+model PlatformBaridiMobSettings {
+  id            String   @id @default(cuid())
+  accountNumber String
+  accountName   String
+  isActive      Boolean  @default(true)
+  instructions  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
